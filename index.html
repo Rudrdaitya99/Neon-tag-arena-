@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#080d1b">
+<title>NEON TAG AR</title>
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{--bg:#080d1b;--panel:#111a2d;--cyan:#4deaff;--red:#ff4f75;--blue:#4d9dff;--muted:#9aabc7}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 50% 0,#172746,var(--bg) 55%);color:#f5f8ff;font:15px system-ui,Arial;min-height:100vh}
+header{display:flex;justify-content:space-between;align-items:center;padding:16px 18px;border-bottom:1px solid #263552}
+.logo{font-weight:900;letter-spacing:2px;color:var(--cyan);font-size:19px}.tag{font-size:11px;color:var(--muted);letter-spacing:1.5px}
+main{max-width:900px;margin:auto;padding:16px;display:grid;gap:14px}
+.card{background:linear-gradient(145deg,#142039,#0e1729);border:1px solid #293b5b;border-radius:18px;padding:16px;box-shadow:0 12px 32px #0005}
+h1,h2,p{margin:0 0 10px}h1{font-size:25px}h2{font-size:17px}.muted{color:var(--muted);font-size:13px;line-height:1.5}
+input,select,button{font:inherit;border-radius:12px;padding:12px;border:1px solid #344967;background:#0a1324;color:white;width:100%}
+button{background:linear-gradient(90deg,#087f9a,#245bd4);border:0;font-weight:800;cursor:pointer;margin-top:8px}
+button.secondary{background:#24334d;border:1px solid #405778}button.danger{background:linear-gradient(90deg,#9b2447,#d43c65)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:9px}.hidden{display:none!important}
+#game{position:relative;overflow:hidden;padding:0;min-height:460px;background:#050914}
+#camera{width:100%;height:min(68vh,620px);min-height:430px;object-fit:cover;display:block;transform:scaleX(-1)}
+.hud{position:absolute;inset:0;pointer-events:none;padding:12px;display:flex;flex-direction:column;justify-content:space-between}
+.topline,.bottomline{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.pill{background:#07101dcc;border:1px solid #46607e;border-radius:30px;padding:7px 11px;font-size:12px}
+.reticle{position:absolute;left:50%;top:48%;transform:translate(-50%,-50%);width:64px;height:64px;border:2px solid var(--cyan);border-radius:50%;box-shadow:0 0 18px #4deaff99}
+.reticle:before,.reticle:after{content:"";position:absolute;background:var(--cyan);left:50%;top:50%;transform:translate(-50%,-50%)}
+.reticle:before{width:84px;height:1px}.reticle:after{width:1px;height:84px}
+.firewrap{position:absolute;bottom:18px;right:16px;pointer-events:auto}
+#fire{width:104px;height:104px;border-radius:50%;background:radial-gradient(circle,#ff6b86,#a81743);border:4px solid #ffd3df;box-shadow:0 0 24px #ff4f7588;font-size:17px}
+#reload{width:auto;padding:12px 18px;background:#263d65}
+.statgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.stat{background:#091426;padding:10px;border-radius:12px;text-align:center}.stat b{display:block;font-size:22px}
+#players{display:grid;gap:7px}.player{display:flex;justify-content:space-between;background:#0a1426;border-radius:10px;padding:9px 11px}
+#badgeCanvas{background:white;border-radius:10px;padding:8px;max-width:180px}
+#feed{font-size:12px;color:#b7c8e4;max-height:90px;overflow:auto}
+footer{text-align:center;color:#788ba9;font-size:11px;padding:12px}
+@media(min-width:700px){main{grid-template-columns:1fr 1fr}#game{grid-column:1/-1}.wide{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<header><div><div class="logo">NEON TAG AR</div><div class="tag">REAL-WORLD MULTIPLAYER TAG</div></div><div class="pill" id="connection">OFFLINE</div></header>
+<main>
+<section class="card" id="setup">
+<h1>Enter the arena</h1><p class="muted">A camera-based tag game. Scan a friend's player badge to identify them, then use the in-game FIRE control. No ARCore required.</p>
+<label class="muted">Your player name</label><input id="playerName" maxlength="14" placeholder="Player name" value="Player">
+<label class="muted" style="display:block;margin-top:10px">Team</label><select id="team"><option value="blue">Blue team</option><option value="red">Red team</option></select>
+<div class="row"><button id="create">CREATE ROOM</button><button class="secondary" id="joinToggle">JOIN ROOM</button></div>
+<div id="joinBox" class="hidden"><input id="roomInput" maxlength="6" placeholder="6-character room code"><button id="join">JOIN MATCH</button></div>
+<p class="muted" style="margin-top:12px">Both players need internet access and must allow camera access. Use a bright, visible QR badge.</p>
+</section>
+<section class="card" id="lobby">
+<h2>Player badge</h2><p class="muted">Show this QR badge to the other player. Their camera can scan it to select you as a target.</p>
+<canvas id="badgeCanvas" width="180" height="180"></canvas>
+<div class="muted" id="roomLabel">No room created yet.</div>
+<button class="secondary" id="copyRoom">COPY ROOM CODE</button>
+<div id="players"><div class="muted">Players appear here after connecting.</div></div>
+<button id="start" class="hidden">START MATCH</button>
+</section>
+<section class="card wide hidden" id="game">
+<video id="camera" autoplay playsinline muted></video>
+<div class="hud">
+<div class="topline"><span class="pill" id="teamLabel">BLUE TEAM</span><span class="pill" id="targetLabel">TARGET: NONE</span><span class="pill" id="ammoLabel">AMMO 5/5</span></div>
+<div class="reticle"></div>
+<div class="bottomline"><span class="pill" id="healthLabel">HEALTH 100</span><span class="pill" id="scoreLabel">SCORE 0</span></div>
+</div>
+<div class="firewrap"><button id="fire">FIRE</button><button id="reload">RELOAD</button></div>
+</section>
+<section class="card hidden" id="stats"><h2>Match status</h2><div class="statgrid"><div class="stat"><b id="myHealth">100</b><span class="muted">Health</span></div><div class="stat"><b id="myScore">0</b><span class="muted">Score</span></div><div class="stat"><b id="timeLeft">--</b><span class="muted">Seconds</span></div></div><p class="muted" id="matchMessage" style="margin-top:10px">Waiting for match…</p></section>
+<section class="card hidden" id="logCard"><h2>Match feed</h2><div id="feed">Game events appear here.</div></section>
+</main>
+<footer>NEON TAG AR • Play in a safe open area. Never run while looking at your screen. This game uses simulated hits only.</footer>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<script src="app.js"></script>
+</body></html>

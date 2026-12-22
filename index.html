@@ -23,12 +23,12 @@ button.secondary{background:#24334d;border:1px solid #405778}button.danger{backg
 .hud{position:absolute;inset:0;pointer-events:none;padding:12px;display:flex;flex-direction:column;justify-content:space-between}
 .topline,.bottomline{display:flex;justify-content:space-between;gap:8px;align-items:center}
 .pill{background:#07101dcc;border:1px solid #46607e;border-radius:30px;padding:7px 11px;font-size:12px}
-.reticle{position:absolute;left:50%;top:48%;transform:translate(-50%,-50%);width:64px;height:64px;border:2px solid var(--cyan);border-radius:50%;box-shadow:0 0 18px #4deaff99}
+.reticle{position:absolute;z-index:4;left:50%;top:48%;transform:translate(-50%,-50%);width:64px;height:64px;border:2px solid var(--cyan);border-radius:50%;box-shadow:0 0 18px #4deaff99}
 .reticle:before,.reticle:after{content:"";position:absolute;background:var(--cyan);left:50%;top:50%;transform:translate(-50%,-50%)}
 .reticle:before{width:84px;height:1px}.reticle:after{width:1px;height:84px}
 .firewrap{position:absolute;bottom:18px;right:16px;pointer-events:auto}
 #fire{width:104px;height:104px;border-radius:50%;background:radial-gradient(circle,#ff6b86,#a81743);border:4px solid #ffd3df;box-shadow:0 0 24px #ff4f7588;font-size:17px}
-#practiceTarget{position:absolute;width:76px;height:76px;border:3px solid #ffe66d;border-radius:50%;left:50%;top:25%;transform:translate(-50%,-50%);box-shadow:0 0 22px #ffe66d99;pointer-events:none}#practiceTarget:before,#practiceTarget:after{content:"";position:absolute;background:#ffe66d;left:50%;top:50%;transform:translate(-50%,-50%)}#practiceTarget:before{width:100px;height:2px}#practiceTarget:after{width:2px;height:100px}
+#practiceTarget{position:absolute;z-index:3;width:76px;height:76px;border:3px solid #ffe66d;border-radius:50%;left:50%;top:25%;transform:translate(-50%,-50%);box-shadow:0 0 22px #ffe66d99;pointer-events:none}#practiceTarget:before,#practiceTarget:after{content:"";position:absolute;background:#ffe66d;left:50%;top:50%;transform:translate(-50%,-50%)}#practiceTarget:before{width:100px;height:2px}#practiceTarget:after{width:2px;height:100px}
 .statgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.stat{background:#091426;padding:10px;border-radius:12px;text-align:center}.stat b{display:block;font-size:22px}
 #players{display:grid;gap:7px}.player{display:flex;justify-content:space-between;background:#0a1426;border-radius:10px;padding:9px 11px}
 #badgeCanvas{background:white;border-radius:10px;padding:8px;max-width:180px}
@@ -65,6 +65,7 @@ footer{text-align:center;color:#788ba9;font-size:11px;padding:12px}
 </div>
 <div class="firewrap"><button id="fire">TAG</button></div>
 </section>
+<section class="card hidden" id="aimControls"><h2>Aim controls</h2><p class="muted" id="aimStatus">Tilt your phone to move the cyan reticle.</p><button id="calibrateAim" class="secondary">CALIBRATE AIM</button></section>
 <section class="card hidden" id="stats"><h2>Match status</h2><div class="statgrid"><div class="stat"><b id="myHealth">100</b><span class="muted">Health</span></div><div class="stat"><b id="myScore">0</b><span class="muted">Score</span></div><div class="stat"><b id="timeLeft">--</b><span class="muted">Seconds</span></div></div><p class="muted" id="matchMessage" style="margin-top:10px">Waiting for match…</p></section>
 <section class="card hidden" id="logCard"><h2>Match feed</h2><div id="feed">Game events appear here.</div></section>
 </main>

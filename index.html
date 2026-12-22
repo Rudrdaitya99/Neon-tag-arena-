@@ -41,7 +41,7 @@ footer{text-align:center;color:#788ba9;font-size:11px;padding:12px}
 <header><div><div class="logo">NEON TAG AR</div><div class="tag">REAL-WORLD MULTIPLAYER TAG</div></div><div class="pill" id="connection">OFFLINE</div></header>
 <main>
 <section class="card" id="setup">
-<h1>Enter the arena</h1><p class="muted">A camera-based tag game. Scan a friend's player badge to identify them, then use the in-game FIRE control. No ARCore required.</p>
+<h1>Enter the arena</h1><p class="muted">A camera-based tag game. Scan a friend's player badge to identify them, then tap TAG. No ARCore required.</p>
 <label class="muted">Your player name</label><input id="playerName" maxlength="14" placeholder="Player name" value="Player">
 <label class="muted" style="display:block;margin-top:10px">Team</label><select id="team"><option value="blue">Blue team</option><option value="red">Red team</option></select>
 <div class="row"><button id="create">CREATE ROOM</button><button class="secondary" id="joinToggle">JOIN ROOM</button></div>
@@ -59,11 +59,11 @@ footer{text-align:center;color:#788ba9;font-size:11px;padding:12px}
 <section class="card wide hidden" id="game">
 <video id="camera" autoplay playsinline muted></video>
 <div class="hud">
-<div class="topline"><span class="pill" id="teamLabel">BLUE TEAM</span><span class="pill" id="targetLabel">TARGET: NONE</span><span class="pill" id="ammoLabel">AMMO 5/5</span></div>
+<div class="topline"><span class="pill" id="teamLabel">BLUE TEAM</span><span class="pill" id="targetLabel">TARGET: NONE</span><span class="pill" id="ammoLabel">READY</span></div>
 <div class="reticle"></div>
 <div class="bottomline"><span class="pill" id="healthLabel">HEALTH 100</span><span class="pill" id="scoreLabel">SCORE 0</span></div>
 </div>
-<div class="firewrap"><button id="fire">FIRE</button><button id="reload">RELOAD</button></div>
+<div class="firewrap"><button id="fire">TAG</button></div>
 </section>
 <section class="card hidden" id="stats"><h2>Match status</h2><div class="statgrid"><div class="stat"><b id="myHealth">100</b><span class="muted">Health</span></div><div class="stat"><b id="myScore">0</b><span class="muted">Score</span></div><div class="stat"><b id="timeLeft">--</b><span class="muted">Seconds</span></div></div><p class="muted" id="matchMessage" style="margin-top:10px">Waiting for match…</p></section>
 <section class="card hidden" id="logCard"><h2>Match feed</h2><div id="feed">Game events appear here.</div></section>

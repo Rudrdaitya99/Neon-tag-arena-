@@ -1,0 +1,53 @@
+(() => {
+const $=id=>document.getElementById(id);
+const state={name:"Player",team:"blue",room:"",peer:null,host:false,conn:null,connections:[],players:{},target:null,health:100,score:0,ammo:5,playing:false,endsAt:0,lastFire:0,stream:null,scanTimer:null};
+const roomCode=()=>Math.random().toString(36).slice(2,8).toUpperCase();
+const id=()=>Math.random().toString(36).slice(2,9);
+function say(msg){const f=$("feed");f.innerHTML=`<div>${new Date().toLocaleTimeString()} — ${escapeHtml(msg)}</div>`+f.innerHTML;}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function setConnected(v){$("connection").textContent=v?"CONNECTED":"OFFLINE";$("connection").style.color=v?"#70ffc1":"#ff9caf";}
+function myId(){return state.peer?.id||"local";}
+function badgeValue(pid,name,team){return `NEONTAG:${state.room}:${pid}:${encodeURIComponent(name)}:${team}`;}
+function drawBadge(){if(!window.QRCode)return;QRCode.toCanvas($("badgeCanvas"),badgeValue(myId(),state.name,state.team),{width:164,margin:1},e=>e&&say("Badge generation failed."));}
+function updatePlayers(){const p=Object.values(state.players);$("players").innerHTML=p.length?p.map(x=>`<div class="player"><span>${escapeHtml(x.name)} <small style="color:${x.team==="red"?"#ff6b88":"#65b4ff"}">● ${x.team.toUpperCase()}</small></span><b>${x.health??100} HP</b></div>`).join(""):"<div class='muted'>Waiting for players…</div>";}
+function packet(type,data={}){return {type,data,from:myId()};}
+function sendHost(type,data){if(state.host){handleHost(packet(type,data),null);return;}state.conn?.send(packet(type,data));}
+function broadcast(message){for(const c of state.connections)if(c.open)c.send(message);if(state.conn?.open)state.conn.send(message);}
+function announce(){const msg=packet("state",{players:state.players,playing:state.playing,endsAt:state.endsAt});broadcast(msg);updatePlayers();}
+function handleHost(msg,conn){
+ if(!msg)return;const d=msg.data||{};
+ if(msg.type==="hello"){state.players[msg.from]={id:msg.from,name:d.name,team:d.team,health:100,score:0};if(conn&&!state.connections.includes(conn))state.connections.push(conn);conn?.send(packet("welcome",{room:state.room,players:state.players,playing:state.playing}));announce();say(`${d.name} joined.`);}
+ if(msg.type==="hit"){const shooter=state.players[msg.from],victim=state.players[d.target];if(!shooter||!victim||!state.playing||shooter.team===victim.team||victim.health<=0)return;victim.health=Math.max(0,victim.health-20);shooter.score=(shooter.score||0)+10;broadcast(packet("hitResult",{players:state.players,attacker:shooter.name,victim:victim.name,health:victim.health,score:shooter.score}));say(`${shooter.name} tagged ${victim.name}!`);announce();}
+ if(msg.type==="leave"){delete state.players[msg.from];announce();}
+}
+function receive(msg){if(!msg)return;const d=msg.data||{};
+ if(state.host){handleHost(msg,state.connections.find(c=>c.peer===msg.from));return;}
+ if(msg.type==="welcome"||msg.type==="state"){state.players=d.players||state.players;state.playing=!!d.playing;state.endsAt=d.endsAt||state.endsAt;updatePlayers();refreshStats();}
+ if(msg.type==="hitResult"){state.players=d.players||state.players;const me=state.players[myId()];if(me){state.health=me.health;state.score=me.score||0;}say(`${d.attacker} tagged ${d.victim}.`);refreshStats();}
+ if(msg.type==="start"){state.playing=true;state.endsAt=d.endsAt;enterGame();}
+}
+function setupPeer(isHost){
+ state.host=isHost;state.room=isHost?roomCode():$("roomInput").value.trim().toUpperCase();
+ if(!/^[A-Z0-9]{6}$/.test(state.room)){alert("Enter a valid 6-character room code.");return;}
+ const peerId=`neontag-${state.room.toLowerCase()}-${isHost?"host":id()}`;
+ state.peer=new Peer(peerId);
+ state.peer.on("open",pid=>{setConnected(true);state.players[pid]={id:pid,name:state.name,team:state.team,health:100,score:0};drawBadge();$("roomLabel").textContent=`ROOM CODE: ${state.room}`;$("start").classList.toggle("hidden",!isHost);say(isHost?"Room created. Share the code with your friend.":"Connecting to room…");if(!isHost){const c=state.peer.connect(`neontag-${state.room.toLowerCase()}-host`,{reliable:true});state.conn=c;wire(c);}});
+ state.peer.on("connection",c=>wire(c));
+ state.peer.on("error",e=>{say(`Connection error: ${e.type}. Check internet and room code.`);setConnected(false);});
+}
+function wire(c){c.on("open",()=>{if(!state.host)c.send(packet("hello",{name:state.name,team:state.team}));else state.connections.push(c);setConnected(true);});c.on("data",receive);c.on("close",()=>{setConnected(false);});}
+$("create").onclick=()=>{state.name=$("playerName").value.trim()||"Player";state.team=$("team").value;setupPeer(true);};
+$("joinToggle").onclick=()=>$("joinBox").classList.toggle("hidden");
+$("join").onclick=()=>{state.name=$("playerName").value.trim()||"Player";state.team=$("team").value;setupPeer(false);};
+$("copyRoom").onclick=async()=>{if(!state.room)return;try{await navigator.clipboard.writeText(state.room);say("Room code copied.");}catch{alert(`Room code: ${state.room}`);}};
+$("start").onclick=()=>{if(Object.keys(state.players).length<2){alert("Wait for at least one friend to join.");return;}state.playing=true;state.endsAt=Date.now()+180000;broadcast(packet("start",{endsAt:state.endsAt}));enterGame();announce();};
+async function enterGame(){ $("setup").classList.add("hidden");$("game").classList.remove("hidden");$("stats").classList.remove("hidden");$("logCard").classList.remove("hidden");$("teamLabel").textContent=state.team.toUpperCase()+" TEAM";try{state.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});$("camera").srcObject=state.stream;startScan();}catch(e){$("matchMessage").textContent="Camera unavailable. Allow camera permission and use HTTPS.";say("Camera permission is required for QR target scanning.");}refreshStats();startTimer();}
+function startScan(){const v=$("camera"),canvas=document.createElement("canvas"),ctx=canvas.getContext("2d",{willReadFrequently:true});state.scanTimer=setInterval(()=>{if(v.readyState!==v.HAVE_ENOUGH_DATA)return;canvas.width=v.videoWidth;canvas.height=v.videoHeight;ctx.drawImage(v,0,0,canvas.width,canvas.height);const img=ctx.getImageData(0,0,canvas.width,canvas.height);const code=window.jsQR?.(img.data,img.width,img.height,{inversionAttempts:"dontInvert"});if(code?.data?.startsWith("NEONTAG:")){const a=code.data.split(":");if(a[1]===state.room){state.target={id:a[2],name:decodeURIComponent(a[3]),team:a[4]};$("targetLabel").textContent="TARGET: "+state.target.name.toUpperCase();}}},350);}
+$("fire").onclick=()=>{if(!state.playing)return;if(!state.target){say("Scan your opponent's QR badge first.");return;}if(state.target.team===state.team){say("Friendly fire is disabled.");return;}if(state.ammo<=0){say("Out of ammo. Reload.");return;}if(Date.now()-state.lastFire<700)return;state.lastFire=Date.now();state.ammo--;refreshStats();sendHost("hit",{target:state.target.id});say("Tag fired.");};
+$("reload").onclick=()=>{setTimeout(()=>{state.ammo=5;refreshStats();say("Reloaded.");},900);};
+function refreshStats(){const me=state.players[myId()];if(me){state.health=me.health??state.health;state.score=me.score??state.score;}$("healthLabel").textContent="HEALTH "+state.health;$("scoreLabel").textContent="SCORE "+state.score;$("ammoLabel").textContent="AMMO "+state.ammo+"/5";$("myHealth").textContent=state.health;$("myScore").textContent=state.score;}
+function startTimer(){const t=setInterval(()=>{if(!state.playing){clearInterval(t);return;}const left=Math.max(0,Math.ceil((state.endsAt-Date.now())/1000));$("timeLeft").textContent=left;if(left===0){state.playing=false;$("matchMessage").textContent="MATCH OVER";say("Match over.");clearInterval(t);}},500);}
+if("DeviceOrientationEvent"in window){window.addEventListener("deviceorientation",e=>{const r=document.querySelector(".reticle");if(e.gamma!==null&&e.beta!==null){r.style.marginLeft=Math.max(-35,Math.min(35,e.gamma*.35))+"px";r.style.marginTop=Math.max(-35,Math.min(35,(e.beta-45)*.25))+"px";}});}
+window.addEventListener("beforeunload",()=>{if(state.stream)state.stream.getTracks().forEach(t=>t.stop());if(state.peer)state.peer.destroy();});
+drawBadge();
+})();

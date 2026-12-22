@@ -26,7 +26,7 @@ button.secondary{background:#24334d;border:1px solid #405778}button.danger{backg
 .reticle{position:absolute;z-index:4;left:50%;top:48%;transform:translate(-50%,-50%);width:64px;height:64px;border:2px solid var(--cyan);border-radius:50%;box-shadow:0 0 18px #4deaff99}
 .reticle:before,.reticle:after{content:"";position:absolute;background:var(--cyan);left:50%;top:50%;transform:translate(-50%,-50%)}
 .reticle:before{width:84px;height:1px}.reticle:after{width:1px;height:84px}
-.firewrap{position:absolute;bottom:18px;right:16px;pointer-events:auto}
+.firewrap{position:absolute;z-index:10;bottom:18px;right:16px;pointer-events:auto}
 #fire{width:104px;height:104px;border-radius:50%;background:radial-gradient(circle,#ff6b86,#a81743);border:4px solid #ffd3df;box-shadow:0 0 24px #ff4f7588;font-size:17px}
 #practiceTarget{position:absolute;z-index:3;width:76px;height:76px;border:3px solid #ffe66d;border-radius:50%;left:50%;top:25%;transform:translate(-50%,-50%);box-shadow:0 0 22px #ffe66d99;pointer-events:none}#practiceTarget:before,#practiceTarget:after{content:"";position:absolute;background:#ffe66d;left:50%;top:50%;transform:translate(-50%,-50%)}#practiceTarget:before{width:100px;height:2px}#practiceTarget:after{width:2px;height:100px}
 .statgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.stat{background:#091426;padding:10px;border-radius:12px;text-align:center}.stat b{display:block;font-size:22px}
@@ -60,12 +60,12 @@ footer{text-align:center;color:#788ba9;font-size:11px;padding:12px}
 <video id="camera" autoplay playsinline muted></video>
 <div class="hud">
 <div class="topline"><span class="pill" id="teamLabel">BLUE TEAM</span><span class="pill" id="targetLabel">TARGET: NONE</span><span class="pill" id="ammoLabel">READY</span></div>
-<div class="reticle"></div><div id="practiceTarget" class="hidden" aria-label="virtual practice target"></div>
+<div class="reticle"></div><div id="practiceTarget" class="hidden" aria-label="virtual practice target"></div><div id="aimPad" aria-label="Touch and drag here to aim"></div>
 <div class="bottomline"><span class="pill" id="healthLabel">HEALTH 100</span><span class="pill" id="scoreLabel">SCORE 0</span></div>
 </div>
 <div class="firewrap"><button id="fire">TAG</button></div>
 </section>
-<section class="card hidden" id="aimControls"><h2>Aim controls</h2><p class="muted" id="aimStatus">Tilt your phone to move the cyan reticle.</p><button id="calibrateAim" class="secondary">CALIBRATE AIM</button></section>
+<section class="card hidden" id="aimControls"><h2>Touch aiming</h2><p class="muted" id="aimStatus">Drag your finger anywhere in the camera area to move the cyan reticle. The yellow target stays fixed. Tap TAG when the reticle is over it.</p><button id="resetAim" class="secondary">CENTER RETICLE</button></section>
 <section class="card hidden" id="stats"><h2>Match status</h2><div class="statgrid"><div class="stat"><b id="myHealth">100</b><span class="muted">Health</span></div><div class="stat"><b id="myScore">0</b><span class="muted">Score</span></div><div class="stat"><b id="timeLeft">--</b><span class="muted">Seconds</span></div></div><p class="muted" id="matchMessage" style="margin-top:10px">Waiting for match…</p></section>
 <section class="card hidden" id="logCard"><h2>Match feed</h2><div id="feed">Game events appear here.</div></section>
 </main>
@@ -73,5 +73,5 @@ footer{text-align:center;color:#788ba9;font-size:11px;padding:12px}
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
-<script src="app.js"></script>
+<script src="app.js?v=20261223-touch-aim-1"></script>
 </body></html>

@@ -1,0 +1,8 @@
+{
+  "name": "NEON TAG AR",
+  "short_name": "NEON TAG",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#080d1b",
+  "theme_color": "#080d1b"
+}

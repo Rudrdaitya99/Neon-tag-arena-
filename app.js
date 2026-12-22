@@ -46,39 +46,63 @@ async function startPractice(){
  state.practice=true;state.practiceHits=0;state.playing=true;state.health=100;state.score=0;state.endsAt=Date.now()+60000;
  $("setup").classList.add("hidden");$("lobby").classList.add("hidden");$("game").classList.remove("hidden");$("stats").classList.remove("hidden");$("logCard").classList.remove("hidden");
  $("teamLabel").textContent="SOLO PRACTICE";$("targetLabel").textContent="VIRTUAL TARGET";$("matchMessage").textContent="Tap TAG when the virtual target appears. No other player is needed.";
- $("practiceTarget").classList.remove("hidden");$("aimControls").classList.remove("hidden");enableAim();
+ $("practiceTarget").classList.remove("hidden");$("aimControls").classList.remove("hidden");resetAim();setAimStatus("Drag your finger in the play area to move the cyan reticle. The yellow target will stay still.");
  try{state.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});$("camera").srcObject=state.stream;}catch(e){$("matchMessage").textContent="Camera unavailable; practice continues with the dark game background.";}
  spawnPracticeTarget();refreshStats();startTimer();say("Solo target practice started — 60 seconds.");
 }
 function spawnPracticeTarget(){
  if(!state.practice||!state.playing)return;
- const el=$("practiceTarget");el.style.left="50%";el.style.top="32%";el.classList.remove("hidden");
- clearTimeout(state.targetTimer);state.targetTimer=setTimeout(()=>{el.classList.add("hidden");state.targetTimer=setTimeout(spawnPracticeTarget,450);},1800);
+ const el=$("practiceTarget");
+ el.style.left="50%";
+ el.style.top="32%";
+ el.classList.remove("hidden");
+ clearTimeout(state.targetTimer);
 }
 async function enterGame(){ $("setup").classList.add("hidden");$("game").classList.remove("hidden");$("aimControls").classList.remove("hidden");$("stats").classList.remove("hidden");$("logCard").classList.remove("hidden");$("teamLabel").textContent=state.team.toUpperCase()+" TEAM";try{state.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});$("camera").srcObject=state.stream;startScan();}catch(e){$("matchMessage").textContent="Camera unavailable. Allow camera permission and use HTTPS.";say("Camera permission is required for QR target scanning.");}refreshStats();startTimer();}
 function startScan(){const v=$("camera"),canvas=document.createElement("canvas"),ctx=canvas.getContext("2d",{willReadFrequently:true});state.scanTimer=setInterval(()=>{if(v.readyState!==v.HAVE_ENOUGH_DATA)return;canvas.width=v.videoWidth;canvas.height=v.videoHeight;ctx.drawImage(v,0,0,canvas.width,canvas.height);const img=ctx.getImageData(0,0,canvas.width,canvas.height);const code=window.jsQR?.(img.data,img.width,img.height,{inversionAttempts:"dontInvert"});if(code?.data?.startsWith("NEONTAG:")){const a=code.data.split(":");if(a[1]===state.room){state.target={id:a[2],name:decodeURIComponent(a[3]),team:a[4]};$("targetLabel").textContent="TARGET: "+state.target.name.toUpperCase();}}},350);}
-$("fire").onclick=()=>{if(!state.playing)return;if(state.practice){if(Date.now()-state.lastFire<450)return;state.lastFire=Date.now();const el=$("practiceTarget");if(!el.classList.contains("hidden")){const a=el.getBoundingClientRect(),r=document.querySelector(".reticle").getBoundingClientRect();const ax=a.left+a.width/2,ay=a.top+a.height/2,rx=r.left+r.width/2,ry=r.top+r.height/2;if(Math.hypot(ax-rx,ay-ry)>72){say("Not lined up — tilt your phone to aim at the target.");return;}state.practiceHits++;state.score=state.practiceHits*10;el.classList.add("hidden");say("Target tagged! +10 points.");clearTimeout(state.targetTimer);state.targetTimer=setTimeout(spawnPracticeTarget,350);}else{say("Miss — wait for the next target.");}refreshStats();return;}if(!state.target){say("Scan your opponent's QR badge first.");return;}if(state.target.team===state.team){say("Friendly fire is disabled.");return;}if(Date.now()-state.lastFire<700)return;state.lastFire=Date.now();refreshStats();sendHost("tag",{target:state.target.id});say("Tag registered.");};
+$("fire").onclick=()=>{if(!state.playing)return;if(state.practice){if(Date.now()-state.lastFire<450)return;state.lastFire=Date.now();const el=$("practiceTarget");if(!el.classList.contains("hidden")){const a=el.getBoundingClientRect(),r=document.querySelector(".reticle").getBoundingClientRect();const ax=a.left+a.width/2,ay=a.top+a.height/2,rx=r.left+r.width/2,ry=r.top+r.height/2;if(Math.hypot(ax-rx,ay-ry)>48){say("Move the cyan reticle over the yellow target, then tap TAG.");return;}state.practiceHits++;state.score=state.practiceHits*10;el.classList.add("hidden");say("Target tagged! +10 points.");clearTimeout(state.targetTimer);state.targetTimer=setTimeout(spawnPracticeTarget,350);}else{say("Miss — wait for the next target.");}refreshStats();return;}if(!state.target){say("Scan your opponent's QR badge first.");return;}if(state.target.team===state.team){say("Friendly fire is disabled.");return;}if(Date.now()-state.lastFire<700)return;state.lastFire=Date.now();refreshStats();sendHost("tag",{target:state.target.id});say("Tag registered.");};
 
 function refreshStats(){const me=state.players[myId()];if(me){state.health=me.health??state.health;state.score=me.score??state.score;}$("healthLabel").textContent="HEALTH "+state.health;$("scoreLabel").textContent="SCORE "+state.score;$("ammoLabel").textContent="TAG READY";$("myHealth").textContent=state.health;$("myScore").textContent=state.score;}
 function startTimer(){const t=setInterval(()=>{if(!state.playing){clearInterval(t);return;}const left=Math.max(0,Math.ceil((state.endsAt-Date.now())/1000));$("timeLeft").textContent=left;if(left===0){state.playing=false;$("matchMessage").textContent=state.practice?"PRACTICE COMPLETE — SCORE "+state.score:"MATCH OVER";$("practiceTarget").classList.add("hidden");clearTimeout(state.targetTimer);say(state.practice?"Practice complete.":"Match over.");clearInterval(t);}},500);}
-let aimBase=null,aimEnabled=false,aimLast={x:0,y:0};
-function setAimStatus(t){const el=$("aimStatus");if(el)el.textContent=t;}
-function calibrateAim(){aimBase=null;aimLast={x:0,y:0};const r=document.querySelector(".reticle");r.style.left="50%";r.style.top="48%";setAimStatus("Hold your phone steady for a moment to set the centre.");}
-async function enableAim(){
- const O=window.DeviceOrientationEvent;
- if(!O){setAimStatus("Motion sensors are not available. Use touch aiming instead.");return;}
- try{if(typeof O.requestPermission==="function"){const p=await O.requestPermission();if(p!=="granted"){setAimStatus("Motion permission was not granted.");return;}}aimEnabled=true;calibrateAim();setAimStatus("Aim sensor active. Tilt your phone to move the cyan reticle.");}
- catch(e){setAimStatus("Could not start motion sensors. Try touch aiming.");}
+function setAimStatus(message){const el=$("aimStatus");if(el)el.textContent=message;}
+function resetAim(){
+ const hud=document.querySelector(".hud");
+ const reticle=document.querySelector(".reticle");
+ if(!hud||!reticle)return;
+ reticle.style.left="50%";
+ reticle.style.top="48%";
+ setAimStatus("Reticle centered. Drag your finger in the play area to aim.");
 }
-window.addEventListener("deviceorientation",e=>{
- if(!aimEnabled||e.gamma===null||e.beta===null)return;
- if(!aimBase){aimBase={gamma:e.gamma,beta:e.beta};return;}
- const dx=Math.max(-125,Math.min(125,(e.gamma-aimBase.gamma)*5));
- const dy=Math.max(-150,Math.min(150,(e.beta-aimBase.beta)*5));
- aimLast.x=aimLast.x*.72+dx*.28;aimLast.y=aimLast.y*.72+dy*.28;
- const r=document.querySelector(".reticle");r.style.left="calc(50% + "+aimLast.x+"px)";r.style.top="calc(48% + "+aimLast.y+"px)";
+const aimPad=$("aimPad");
+let activeAimPointer=null;
+function moveReticleToPointer(e){
+ const hud=document.querySelector(".hud");
+ const reticle=document.querySelector(".reticle");
+ if(!hud||!reticle)return;
+ const bounds=hud.getBoundingClientRect();
+ const x=Math.max(36,Math.min(bounds.width-36,e.clientX-bounds.left));
+ const y=Math.max(80,Math.min(bounds.height-145,e.clientY-bounds.top));
+ reticle.style.left=x+"px";
+ reticle.style.top=y+"px";
+}
+aimPad.addEventListener("pointerdown",e=>{
+ e.preventDefault();
+ activeAimPointer=e.pointerId;
+ aimPad.setPointerCapture(e.pointerId);
+ moveReticleToPointer(e);
+ setAimStatus("Aiming with touch. Keep dragging to move the reticle.");
 });
-$("calibrateAim").onclick=enableAim;
+aimPad.addEventListener("pointermove",e=>{
+ if(activeAimPointer!==e.pointerId)return;
+ e.preventDefault();
+ moveReticleToPointer(e);
+});
+function stopAimPointer(e){
+ if(activeAimPointer===e.pointerId)activeAimPointer=null;
+}
+aimPad.addEventListener("pointerup",stopAimPointer);
+aimPad.addEventListener("pointercancel",stopAimPointer);
+$("resetAim").onclick=resetAim;
 
 window.addEventListener("beforeunload",()=>{if(state.stream)state.stream.getTracks().forEach(t=>t.stop());if(state.peer)state.peer.destroy();});
 drawBadge();

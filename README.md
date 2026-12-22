@@ -8,7 +8,7 @@ A lightweight, browser-based real-world QR tag-game prototype. Phones act as cam
 - Rear-camera preview
 - QR player badges and QR target scanning
 - Blue and Red teams; friendly fire disabled
-- Simulated health, score, ammo, reload and 3-minute match timer
+- Simulated health, score and 3-minute match timer
 - Mobile-first interface
 
 ## Run it
@@ -17,7 +17,7 @@ A lightweight, browser-based real-world QR tag-game prototype. Phones act as cam
 3. Allow camera access on both phones.
 4. One player creates a room and shares the six-character code.
 5. The other player joins using that code.
-6. Show each other your QR badges. Scan the opposing player's badge, then tap **FIRE**.
+6. Show each other your QR badges. Scan the opposing player's badge, then tap **TAG**.
 
 ## Current limitations
 - This is an early prototype, not a finished or certified game.
@@ -25,4 +25,4 @@ A lightweight, browser-based real-world QR tag-game prototype. Phones act as cam
 - Peer-to-peer connections depend on the public PeerJS signaling service and network/NAT conditions; some networks may block them.
 - Production use would need a maintained backend, authenticated rooms, server-authoritative match state, anti-cheat validation and privacy/security review.
 - Camera access requires HTTPS. GitHub Pages provides HTTPS.
-- Play only in a safe, open area. Do not run while looking at the screen. Hits are simulated; no real laser or projectile is emitted.
+- Play only in a safe, open area. Do not run while looking at the screen. Tags are simulated in the app; no physical device or projectile is involved.

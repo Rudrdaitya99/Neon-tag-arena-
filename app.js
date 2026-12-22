@@ -1,6 +1,6 @@
 (() => {
 const $=id=>document.getElementById(id);
-const state={name:"Player",team:"blue",room:"",peer:null,host:false,conn:null,connections:[],players:{},target:null,health:100,score:0,playing:false,endsAt:0,lastFire:0,stream:null,scanTimer:null};
+const state={name:"Player",team:"blue",room:"",peer:null,host:false,conn:null,connections:[],players:{},target:null,health:100,score:0,playing:false,practice:false,practiceHits:0,endsAt:0,lastFire:0,stream:null,scanTimer:null,targetTimer:null};
 const roomCode=()=>Math.random().toString(36).slice(2,8).toUpperCase();
 const id=()=>Math.random().toString(36).slice(2,9);
 function say(msg){const f=$("feed");f.innerHTML=`<div>${new Date().toLocaleTimeString()} — ${escapeHtml(msg)}</div>`+f.innerHTML;}
@@ -41,12 +41,26 @@ $("joinToggle").onclick=()=>$("joinBox").classList.toggle("hidden");
 $("join").onclick=()=>{state.name=$("playerName").value.trim()||"Player";state.team=$("team").value;setupPeer(false);};
 $("copyRoom").onclick=async()=>{if(!state.room)return;try{await navigator.clipboard.writeText(state.room);say("Room code copied.");}catch{alert(`Room code: ${state.room}`);}};
 $("start").onclick=()=>{if(Object.keys(state.players).length<2){alert("Wait for at least one friend to join.");return;}state.playing=true;state.endsAt=Date.now()+180000;broadcast(packet("start",{endsAt:state.endsAt}));enterGame();announce();};
+$("practice").onclick=()=>startPractice();
+async function startPractice(){
+ state.practice=true;state.practiceHits=0;state.playing=true;state.health=100;state.score=0;state.endsAt=Date.now()+60000;
+ $("setup").classList.add("hidden");$("lobby").classList.add("hidden");$("game").classList.remove("hidden");$("stats").classList.remove("hidden");$("logCard").classList.remove("hidden");
+ $("teamLabel").textContent="SOLO PRACTICE";$("targetLabel").textContent="VIRTUAL TARGET";$("matchMessage").textContent="Tap TAG when the virtual target appears. No other player is needed.";
+ $("practiceTarget").classList.remove("hidden");
+ try{state.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});$("camera").srcObject=state.stream;}catch(e){$("matchMessage").textContent="Camera unavailable; practice continues with the dark game background.";}
+ spawnPracticeTarget();refreshStats();startTimer();say("Solo target practice started — 60 seconds.");
+}
+function spawnPracticeTarget(){
+ if(!state.practice||!state.playing)return;
+ const el=$("practiceTarget");el.style.left=(18+Math.random()*64)+"%";el.style.top=(20+Math.random()*52)+"%";el.classList.remove("hidden");
+ clearTimeout(state.targetTimer);state.targetTimer=setTimeout(()=>{el.classList.add("hidden");state.targetTimer=setTimeout(spawnPracticeTarget,450);},1800);
+}
 async function enterGame(){ $("setup").classList.add("hidden");$("game").classList.remove("hidden");$("stats").classList.remove("hidden");$("logCard").classList.remove("hidden");$("teamLabel").textContent=state.team.toUpperCase()+" TEAM";try{state.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});$("camera").srcObject=state.stream;startScan();}catch(e){$("matchMessage").textContent="Camera unavailable. Allow camera permission and use HTTPS.";say("Camera permission is required for QR target scanning.");}refreshStats();startTimer();}
 function startScan(){const v=$("camera"),canvas=document.createElement("canvas"),ctx=canvas.getContext("2d",{willReadFrequently:true});state.scanTimer=setInterval(()=>{if(v.readyState!==v.HAVE_ENOUGH_DATA)return;canvas.width=v.videoWidth;canvas.height=v.videoHeight;ctx.drawImage(v,0,0,canvas.width,canvas.height);const img=ctx.getImageData(0,0,canvas.width,canvas.height);const code=window.jsQR?.(img.data,img.width,img.height,{inversionAttempts:"dontInvert"});if(code?.data?.startsWith("NEONTAG:")){const a=code.data.split(":");if(a[1]===state.room){state.target={id:a[2],name:decodeURIComponent(a[3]),team:a[4]};$("targetLabel").textContent="TARGET: "+state.target.name.toUpperCase();}}},350);}
-$("fire").onclick=()=>{if(!state.playing)return;if(!state.target){say("Scan your opponent's QR badge first.");return;}if(state.target.team===state.team){say("Friendly fire is disabled.");return;}if(Date.now()-state.lastFire<700)return;state.lastFire=Date.now();refreshStats();sendHost("tag",{target:state.target.id});say("Tag registered.");};
+$("fire").onclick=()=>{if(!state.playing)return;if(state.practice){if(Date.now()-state.lastFire<450)return;state.lastFire=Date.now();const el=$("practiceTarget");if(!el.classList.contains("hidden")){state.practiceHits++;state.score=state.practiceHits*10;el.classList.add("hidden");say("Target tagged! +10 points.");clearTimeout(state.targetTimer);state.targetTimer=setTimeout(spawnPracticeTarget,350);}else{say("Miss — wait for the next target.");}refreshStats();return;}if(!state.target){say("Scan your opponent's QR badge first.");return;}if(state.target.team===state.team){say("Friendly fire is disabled.");return;}if(Date.now()-state.lastFire<700)return;state.lastFire=Date.now();refreshStats();sendHost("tag",{target:state.target.id});say("Tag registered.");};
 
 function refreshStats(){const me=state.players[myId()];if(me){state.health=me.health??state.health;state.score=me.score??state.score;}$("healthLabel").textContent="HEALTH "+state.health;$("scoreLabel").textContent="SCORE "+state.score;$("ammoLabel").textContent="TAG READY";$("myHealth").textContent=state.health;$("myScore").textContent=state.score;}
-function startTimer(){const t=setInterval(()=>{if(!state.playing){clearInterval(t);return;}const left=Math.max(0,Math.ceil((state.endsAt-Date.now())/1000));$("timeLeft").textContent=left;if(left===0){state.playing=false;$("matchMessage").textContent="MATCH OVER";say("Match over.");clearInterval(t);}},500);}
+function startTimer(){const t=setInterval(()=>{if(!state.playing){clearInterval(t);return;}const left=Math.max(0,Math.ceil((state.endsAt-Date.now())/1000));$("timeLeft").textContent=left;if(left===0){state.playing=false;$("matchMessage").textContent=state.practice?"PRACTICE COMPLETE — SCORE "+state.score:"MATCH OVER";$("practiceTarget").classList.add("hidden");clearTimeout(state.targetTimer);say(state.practice?"Practice complete.":"Match over.");clearInterval(t);}},500);}
 if("DeviceOrientationEvent"in window){window.addEventListener("deviceorientation",e=>{const r=document.querySelector(".reticle");if(e.gamma!==null&&e.beta!==null){r.style.marginLeft=Math.max(-35,Math.min(35,e.gamma*.35))+"px";r.style.marginTop=Math.max(-35,Math.min(35,(e.beta-45)*.25))+"px";}});}
 window.addEventListener("beforeunload",()=>{if(state.stream)state.stream.getTracks().forEach(t=>t.stop());if(state.peer)state.peer.destroy();});
 drawBadge();

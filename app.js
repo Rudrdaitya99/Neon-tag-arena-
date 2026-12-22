@@ -52,7 +52,7 @@ async function startPractice(){
 }
 function spawnPracticeTarget(){
  if(!state.practice||!state.playing)return;
- const el=$("practiceTarget");el.style.left=(18+Math.random()*64)+"%";el.style.top=(20+Math.random()*52)+"%";el.classList.remove("hidden");
+ const el=$("practiceTarget");el.style.left="50%";el.style.top="32%";el.classList.remove("hidden");
  clearTimeout(state.targetTimer);state.targetTimer=setTimeout(()=>{el.classList.add("hidden");state.targetTimer=setTimeout(spawnPracticeTarget,450);},1800);
 }
 async function enterGame(){ $("setup").classList.add("hidden");$("game").classList.remove("hidden");$("stats").classList.remove("hidden");$("logCard").classList.remove("hidden");$("teamLabel").textContent=state.team.toUpperCase()+" TEAM";try{state.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});$("camera").srcObject=state.stream;startScan();}catch(e){$("matchMessage").textContent="Camera unavailable. Allow camera permission and use HTTPS.";say("Camera permission is required for QR target scanning.");}refreshStats();startTimer();}

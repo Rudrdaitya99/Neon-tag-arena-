@@ -1,6 +1,6 @@
 (() => {
 const $=id=>document.getElementById(id);
-const state={name:"Player",team:"blue",room:"",peer:null,host:false,conn:null,connections:[],players:{},target:null,health:100,score:0,ammo:5,playing:false,endsAt:0,lastFire:0,stream:null,scanTimer:null};
+const state={name:"Player",team:"blue",room:"",peer:null,host:false,conn:null,connections:[],players:{},target:null,health:100,score:0,playing:false,endsAt:0,lastFire:0,stream:null,scanTimer:null};
 const roomCode=()=>Math.random().toString(36).slice(2,8).toUpperCase();
 const id=()=>Math.random().toString(36).slice(2,9);
 function say(msg){const f=$("feed");f.innerHTML=`<div>${new Date().toLocaleTimeString()} — ${escapeHtml(msg)}</div>`+f.innerHTML;}
@@ -17,13 +17,13 @@ function announce(){const msg=packet("state",{players:state.players,playing:stat
 function handleHost(msg,conn){
  if(!msg)return;const d=msg.data||{};
  if(msg.type==="hello"){state.players[msg.from]={id:msg.from,name:d.name,team:d.team,health:100,score:0};if(conn&&!state.connections.includes(conn))state.connections.push(conn);conn?.send(packet("welcome",{room:state.room,players:state.players,playing:state.playing}));announce();say(`${d.name} joined.`);}
- if(msg.type==="hit"){const shooter=state.players[msg.from],victim=state.players[d.target];if(!shooter||!victim||!state.playing||shooter.team===victim.team||victim.health<=0)return;victim.health=Math.max(0,victim.health-20);shooter.score=(shooter.score||0)+10;broadcast(packet("hitResult",{players:state.players,attacker:shooter.name,victim:victim.name,health:victim.health,score:shooter.score}));say(`${shooter.name} tagged ${victim.name}!`);announce();}
+ if(msg.type==="tag"){const shooter=state.players[msg.from],victim=state.players[d.target];if(!shooter||!victim||!state.playing||shooter.team===victim.team||victim.health<=0)return;victim.health=Math.max(0,victim.health-20);shooter.score=(shooter.score||0)+10;broadcast(packet("tagResult",{players:state.players,attacker:shooter.name,victim:victim.name,health:victim.health,score:shooter.score}));say(`${shooter.name} tagged ${victim.name}!`);announce();refreshStats();}
  if(msg.type==="leave"){delete state.players[msg.from];announce();}
 }
 function receive(msg){if(!msg)return;const d=msg.data||{};
  if(state.host){handleHost(msg,state.connections.find(c=>c.peer===msg.from));return;}
  if(msg.type==="welcome"||msg.type==="state"){state.players=d.players||state.players;state.playing=!!d.playing;state.endsAt=d.endsAt||state.endsAt;updatePlayers();refreshStats();}
- if(msg.type==="hitResult"){state.players=d.players||state.players;const me=state.players[myId()];if(me){state.health=me.health;state.score=me.score||0;}say(`${d.attacker} tagged ${d.victim}.`);refreshStats();}
+ if(msg.type==="tagResult"){state.players=d.players||state.players;const me=state.players[myId()];if(me){state.health=me.health;state.score=me.score||0;}say(`${d.attacker} tagged ${d.victim}.`);refreshStats();}
  if(msg.type==="start"){state.playing=true;state.endsAt=d.endsAt;enterGame();}
 }
 function setupPeer(isHost){
@@ -43,9 +43,9 @@ $("copyRoom").onclick=async()=>{if(!state.room)return;try{await navigator.clipbo
 $("start").onclick=()=>{if(Object.keys(state.players).length<2){alert("Wait for at least one friend to join.");return;}state.playing=true;state.endsAt=Date.now()+180000;broadcast(packet("start",{endsAt:state.endsAt}));enterGame();announce();};
 async function enterGame(){ $("setup").classList.add("hidden");$("game").classList.remove("hidden");$("stats").classList.remove("hidden");$("logCard").classList.remove("hidden");$("teamLabel").textContent=state.team.toUpperCase()+" TEAM";try{state.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});$("camera").srcObject=state.stream;startScan();}catch(e){$("matchMessage").textContent="Camera unavailable. Allow camera permission and use HTTPS.";say("Camera permission is required for QR target scanning.");}refreshStats();startTimer();}
 function startScan(){const v=$("camera"),canvas=document.createElement("canvas"),ctx=canvas.getContext("2d",{willReadFrequently:true});state.scanTimer=setInterval(()=>{if(v.readyState!==v.HAVE_ENOUGH_DATA)return;canvas.width=v.videoWidth;canvas.height=v.videoHeight;ctx.drawImage(v,0,0,canvas.width,canvas.height);const img=ctx.getImageData(0,0,canvas.width,canvas.height);const code=window.jsQR?.(img.data,img.width,img.height,{inversionAttempts:"dontInvert"});if(code?.data?.startsWith("NEONTAG:")){const a=code.data.split(":");if(a[1]===state.room){state.target={id:a[2],name:decodeURIComponent(a[3]),team:a[4]};$("targetLabel").textContent="TARGET: "+state.target.name.toUpperCase();}}},350);}
-$("fire").onclick=()=>{if(!state.playing)return;if(!state.target){say("Scan your opponent's QR badge first.");return;}if(state.target.team===state.team){say("Friendly fire is disabled.");return;}if(state.ammo<=0){say("Out of ammo. Reload.");return;}if(Date.now()-state.lastFire<700)return;state.lastFire=Date.now();state.ammo--;refreshStats();sendHost("hit",{target:state.target.id});say("Tag fired.");};
-$("reload").onclick=()=>{setTimeout(()=>{state.ammo=5;refreshStats();say("Reloaded.");},900);};
-function refreshStats(){const me=state.players[myId()];if(me){state.health=me.health??state.health;state.score=me.score??state.score;}$("healthLabel").textContent="HEALTH "+state.health;$("scoreLabel").textContent="SCORE "+state.score;$("ammoLabel").textContent="AMMO "+state.ammo+"/5";$("myHealth").textContent=state.health;$("myScore").textContent=state.score;}
+$("fire").onclick=()=>{if(!state.playing)return;if(!state.target){say("Scan your opponent's QR badge first.");return;}if(state.target.team===state.team){say("Friendly fire is disabled.");return;}if(Date.now()-state.lastFire<700)return;state.lastFire=Date.now();refreshStats();sendHost("tag",{target:state.target.id});say("Tag registered.");};
+
+function refreshStats(){const me=state.players[myId()];if(me){state.health=me.health??state.health;state.score=me.score??state.score;}$("healthLabel").textContent="HEALTH "+state.health;$("scoreLabel").textContent="SCORE "+state.score;$("ammoLabel").textContent="TAG READY";$("myHealth").textContent=state.health;$("myScore").textContent=state.score;}
 function startTimer(){const t=setInterval(()=>{if(!state.playing){clearInterval(t);return;}const left=Math.max(0,Math.ceil((state.endsAt-Date.now())/1000));$("timeLeft").textContent=left;if(left===0){state.playing=false;$("matchMessage").textContent="MATCH OVER";say("Match over.");clearInterval(t);}},500);}
 if("DeviceOrientationEvent"in window){window.addEventListener("deviceorientation",e=>{const r=document.querySelector(".reticle");if(e.gamma!==null&&e.beta!==null){r.style.marginLeft=Math.max(-35,Math.min(35,e.gamma*.35))+"px";r.style.marginTop=Math.max(-35,Math.min(35,(e.beta-45)*.25))+"px";}});}
 window.addEventListener("beforeunload",()=>{if(state.stream)state.stream.getTracks().forEach(t=>t.stop());if(state.peer)state.peer.destroy();});
